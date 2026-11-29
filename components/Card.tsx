@@ -1,50 +1,49 @@
-// components/Card.tsx
-import { motion } from 'framer-motion';
+import type { CSSProperties, KeyboardEvent } from 'react';
+import GameIcon from './GameIcon';
+
+type CardState = 'hidden' | 'open' | 'mismatch' | 'matched';
 
 interface CardProps {
-  card: string;
+  image: string;
+  name: string;
   index: number;
-  isFlipped: boolean;
+  state: CardState;
+  locked: boolean;
   onClick: () => void;
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }
 
-const Card: React.FC<CardProps> = ({ card, index, isFlipped, onClick }) => {
-  console.log('Card rendered', index);
-  return (
-    <motion.div
-      className="card w-full h-full cursor-pointer mx-auto"
-      onClick={onClick}
-      animate={{ rotateY: isFlipped ? 0 : 180 }}
-      transition={{ duration: 0.6 }}
-      style={{ perspective: '1000px' }}
-    >
-      <div
-        className="card-inner w-full h-full relative hover:scale-110 hover:shadow-2xl ease-in-out transition-transform duration-300"
-        style={{ transformStyle: 'preserve-3d' }}
-      >
-        <div
-          className="card-front absolute w-full h-full rounded-lg shadow-lg"
-          style={{
-            backfaceVisibility: 'hidden',
-            backgroundImage: `url(${card})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            transform: 'rotateY(0deg)',
-          }}
-        />
-        <div
-          className="card-back absolute w-full h-full rounded-lg shadow-lg bg-blue-800"
-          style={{
-            backfaceVisibility: 'hidden',
-            backgroundImage: 'url(/images/card-cover.jpg)',
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            transform: 'rotateY(180deg)',
-          }}
-        />
-      </div>
-    </motion.div>
-  );
-};
+export default function Card({ image, name, index, state, locked, onClick, onKeyDown }: CardProps) {
+  const hidden = state === 'hidden';
+  const label = hidden ? 'oculta' : state === 'matched' ? `${name}, emparejada` : name;
+  const shuffleStyle = {
+    '--shuffle-index': index,
+    '--shuffle-delay': `${(index % 9) * 13}ms`,
+    '--shuffle-x': `${((index * 7) % 11 - 5) * 7}%`,
+    '--shuffle-y': `${((index * 3) % 9 - 4) * 9}%`,
+    '--shuffle-rotation': `${((index * 5) % 13 - 6) * 3}deg`,
+  } as CSSProperties;
 
-export default Card;
+  return (
+    <button
+      type="button"
+      className="memory-card"
+      data-state={state}
+      style={shuffleStyle}
+      aria-label={`Carta ${index + 1}, ${label}`}
+      aria-disabled={locked || !hidden}
+      tabIndex={state === 'matched' ? -1 : 0}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+    >
+      <span className="card-back" aria-hidden="true">
+        <span className="card-orbit"><GameIcon name="mark" /></span>
+      </span>
+      {!hidden && (
+        <span className="card-face" aria-hidden="true" style={{ backgroundImage: `url(${image})` }}>
+          {state === 'matched' && <span className="card-check"><GameIcon name="check" /></span>}
+        </span>
+      )}
+    </button>
+  );
+}

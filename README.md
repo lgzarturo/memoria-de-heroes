@@ -10,7 +10,6 @@ Memoria de Héroes es un juego de memoria interactivo construido con React y Nex
 - Next.js 14.2.15
 - TypeScript
 - Tailwind CSS
-- Framer Motion
 
 ## Componentes Principales
 
@@ -22,14 +21,14 @@ El componente principal que maneja la lógica del juego y renderiza el tablero.
 - Maneja el estado del juego (cartas volteadas, emparejadas, intentos, etc.).
 - Implementa la lógica para inicializar el juego, voltear cartas y comprobar coincidencias.
 - Renderiza el tablero de juego y la tabla de puntuaciones.
-- Se adapta a diferentes tamaños de pantalla.
+- Ajusta el tamaño y la distribución del tablero al espacio disponible en pantalla.
 
 ### 2. Card
 
 Representa una carta individual en el tablero.
 
 **Características principales:**
-- Utiliza Framer Motion para animaciones de volteo suaves.
+- Usa animaciones CSS para el volteo y el barajado. Respeta la preferencia de movimiento reducido.
 - Muestra la imagen del héroe cuando está volteada y una imagen de fondo cuando no lo está.
 
 ### 3. ScoresTable
@@ -48,7 +47,8 @@ El juego presenta un diseño con tema oscuro para una experiencia visual agradab
 - Cartas con bordes redondeados y efectos de sombra.
 - Animaciones suaves para el volteo de cartas.
 - Diseño responsivo que se adapta a diferentes tamaños de pantalla.
-- Interfaz limpia y minimalista con énfasis en la jugabilidad.
+- El marcador muestra los pares encontrados, los intentos, el tiempo transcurrido y la racha de aciertos.
+- La música ambiental y los efectos tienen controles independientes. La música empieza con la primera carta o al activarla desde su control.
 
 ## Lógica del Juego
 
@@ -60,7 +60,8 @@ El juego presenta un diseño con tema oscuro para una experiencia visual agradab
    - Si no coinciden, se vuelven a ocultar después de un breve período.
 3. **Puntuación:** El juego cuenta el número de intentos realizados por el jugador.
 4. **Victoria:** El juego termina cuando todas las cartas han sido emparejadas.
-5. **Récords:** Las puntuaciones se guardan en el localStorage y se muestran en la tabla de récords.
+5. **Récords:** Los intentos de cada partida completada se guardan localmente y se muestran en la tabla de récords.
+6. **Reinicio:** Las 36 cartas se barajan boca abajo antes de que puedas volver a jugar.
 
 ## Instalación y Ejecución
 

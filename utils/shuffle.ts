@@ -1,4 +1,10 @@
-// utils/shuffle.ts
-export const shuffleArray = (array: string[]): string[] => {
-  return array.sort(() => Math.random() - 0.5);
-};
+export function shuffleArray<T>(array: readonly T[]): T[] {
+  const shuffled = [...array];
+
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[other]] = [shuffled[other], shuffled[index]];
+  }
+
+  return shuffled;
+}

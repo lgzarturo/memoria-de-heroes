@@ -1,210 +1,279 @@
 'use client';
-// components/GameBoard.tsx
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import Card from './Card';
-import dynamic from 'next/dynamic';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { shuffleArray } from '@/utils/shuffle';
+import { readScores, saveScores, type Score } from '@/utils/gameScores';
+import { useGameAudio } from '@/utils/useGameAudio';
+import Card from './Card';
+import GameIcon from './GameIcon';
 import ScoresTable from './ScoreTables';
 
-// Importación dinámica de Confetti para evitar problemas de SSR
-const Confetti = dynamic(() => import('react-confetti'), { ssr: false });
+const heroes = [
+  'Naruto', 'Luffy', 'Venom', 'Tripulante turquesa con sombrero', 'Hello Kitty', 'Kakashi',
+  'Batman', 'Zoro', 'Tripulante rojo en silencio', 'Tripulante blanco con aureola', 'Doflamingo', 'Rock Lee',
+  'Spider-Man', 'Iron Man', 'Superman', 'Flash', 'Unicornio levantando pesas', 'Jake el perro',
+].map((name, index) => ({
+  name,
+  image: `/images/memory-game-${String(index + 1).padStart(2, '0')}.jpg`,
+}));
+const pairCount = heroes.length;
+const shuffleDuration = 620;
 
-const generateCards = (): string[] => {
-  return [
-    'images/memory-game-01.jpg',
-    'images/memory-game-02.jpg',
-    'images/memory-game-03.jpg',
-    'images/memory-game-04.jpg',
-    'images/memory-game-05.jpg',
-    'images/memory-game-06.jpg',
-    'images/memory-game-07.jpg',
-    'images/memory-game-08.jpg',
-    'images/memory-game-09.jpg',
-    'images/memory-game-10.jpg',
-    'images/memory-game-11.jpg',
-    'images/memory-game-12.jpg',
-    'images/memory-game-13.jpg',
-    'images/memory-game-14.jpg',
-    'images/memory-game-15.jpg',
-    'images/memory-game-16.jpg',
-    'images/memory-game-17.jpg',
-    'images/memory-game-18.jpg',
-  ];
-};
+interface Round {
+  id: number;
+  deck: typeof heroes;
+  open: number[];
+  matched: number[];
+  attempts: number;
+  streak: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+  isRecord: boolean;
+  shuffling: boolean;
+}
 
-const GameBoard: React.FC = () => {
-  const [cards, setCards] = useState<string[]>([]);
-  const [flippedCards, setFlippedCards] = useState<number[]>([]);
-  const [matchedCards, setMatchedCards] = useState<number[]>([]);
-  const [attempts, setAttempts] = useState(0);
-  const [gameWon, setGameWon] = useState(false);
-  const [isInitializing, setIsInitializing] = useState(true); // Nuevo estado
-  const [showScores, setShowScores] = useState(false);
-  const [gridDimensions, setGridDimensions] = useState({ cols: 6, rows: 6 });
+function newRound(id: number, deck: typeof heroes, shuffling = false): Round {
+  return {
+    id, deck, open: [], matched: [], attempts: 0, streak: 0,
+    startedAt: null, finishedAt: null, isRecord: false, shuffling,
+  };
+}
 
-  const resizeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const previousDimensionsRef = useRef({ width: 0, height: 0 });
+function formatTime(milliseconds: number) {
+  const seconds = Math.floor(milliseconds / 1000);
+  const minutes = Math.floor(seconds / 60);
+  return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
 
-  const getGridDimensions = useCallback(() => {
-    if (typeof window !== 'undefined') {
-      const { innerWidth: width, innerHeight: height } = window;
-      console.log('Window size:', width, height);
-      if (width && height) {
-        if (width < height) { // Vertical orientation
-          if (width < 768) return { cols: 4, rows: 9 }; // Mobile
-          if (width < 1024) return { cols: 6, rows: 6 }; // Tablet
-          return { cols: 6, rows: 6 }; // Desktop
-        } else { // Horizontal orientation
-          if (height < 768) return { cols: 9, rows: 4 }; // Mobile
-          if (height < 1024) return { cols: 6, rows: 6 }; // Tablet
-          return { cols: 6, rows: 6 }; // Desktop
-        }
-      }
-    }
-    return { cols: 6, rows: 6 }; // Default
+export default function GameBoard() {
+  const [round, setRound] = useState(() => newRound(0, []));
+  const [scores, setScores] = useState<Score[]>([]);
+  const [elapsed, setElapsed] = useState(0);
+  const [status, setStatus] = useState('Elige dos cartas para empezar.');
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const resetButton = useRef<HTMLButtonElement>(null);
+  const scoresDialog = useRef<HTMLDialogElement>(null);
+  const victoryDialog = useRef<HTMLDialogElement>(null);
+  const audio = useGameAudio();
+
+  useEffect(() => {
+    setScores(readScores());
+    setRound(newRound(0, shuffleArray([...heroes, ...heroes])));
+    heroes.forEach((hero) => { new Image().src = hero.image; });
+
+    return () => {
+      if (pending.current !== null) clearTimeout(pending.current);
+    };
   }, []);
 
-  const initializeCards = useCallback(() => {
-    setIsInitializing(true); // Iniciar la inicialización
-    const { cols, rows } = getGridDimensions();
-    const totalCards = cols * rows;
-    const initialCards = generateCards();
-    const shuffledCards = shuffleArray([...initialCards, ...initialCards]).slice(0, totalCards);
-    setCards(shuffledCards);
-    setTimeout(() => setIsInitializing(false), 500); // Finalizar la inicialización después de 500ms
-  }, [getGridDimensions]);
+  const { id, deck, open, matched, attempts, streak, startedAt, finishedAt, isRecord, shuffling } = round;
+  const won = finishedAt !== null;
+  const checking = open.length === 2;
 
   useEffect(() => {
-    const handleResize = () => {
-      if (resizeTimeoutRef.current) {
-        clearTimeout(resizeTimeoutRef.current);
-      }
+    if (startedAt === null || finishedAt !== null) return;
+    const interval = setInterval(() => setElapsed(Date.now() - startedAt), 250);
+    return () => clearInterval(interval);
+  }, [startedAt, finishedAt]);
 
-      resizeTimeoutRef.current = setTimeout(() => {
-        const { innerWidth: width, innerHeight: height } = window;
-        const { width: prevWidth, height: prevHeight } = previousDimensionsRef.current;
-
-        // Solo actualiza si hay un cambio significativo en las dimensiones
-        if (Math.abs(width - prevWidth) > 50 || Math.abs(height - prevHeight) > 50) {
-          const newDimensions = getGridDimensions();
-          setGridDimensions(newDimensions);
-          previousDimensionsRef.current = { width, height };
-        }
-      }, 300); // Debounce de 300ms
-    };
-
-    handleResize(); // Llamada inicial
-
-    window.addEventListener('resize', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      if (resizeTimeoutRef.current) {
-        clearTimeout(resizeTimeoutRef.current);
-      }
-    };
-  }, [getGridDimensions]);
-
-  useEffect(() => {
-    initializeCards();
-  }, [initializeCards]);
-
-  const handleFlip = (index: number) => {
-    if (isInitializing || flippedCards.length === 2 || matchedCards.includes(index)) return;
-    const newFlipped = [...flippedCards, index];
-    setFlippedCards(newFlipped);
-
-    if (newFlipped.length === 2) {
-      setAttempts(attempts + 1);
-      checkForMatch(newFlipped);
+  function resetGame() {
+    if (shuffling) return;
+    if (pending.current !== null) {
+      clearTimeout(pending.current);
+      pending.current = null;
     }
-  };
 
-  const checkForMatch = (flipped: number[]) => {
-    const [first, second] = flipped;
-    if (cards[first] === cards[second]) {
-      const newMatchedCards = [...matchedCards, first, second];
-      setMatchedCards(newMatchedCards);
-      setFlippedCards([]);
+    if (victoryDialog.current?.open) {
+      victoryDialog.current.close();
+      resetButton.current?.focus();
+    }
+    audio.cancelEffects();
+    setElapsed(0);
 
-      if (newMatchedCards.length === cards.length) {
-        setGameWon(true);
-        saveScore('Jugador', attempts + 1);  // +1 because this attempt counts
-      }
+    const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setRound(newRound(id + 1, shuffleArray([...heroes, ...heroes]), animate));
+    setStatus(animate ? 'Barajando las cartas…' : 'Elige dos cartas para empezar.');
+
+    if (animate) {
+      pending.current = setTimeout(() => {
+        pending.current = null;
+        setRound((current) => ({ ...current, shuffling: false }));
+        setStatus('Elige dos cartas para empezar.');
+      }, shuffleDuration);
+    }
+  }
+
+  function flipCard(index: number) {
+    if (shuffling || won || checking || open.includes(index) || matched.includes(index)) return;
+
+    if (audio.musicOn) audio.startMusic();
+    const now = Date.now();
+    const next = { ...round, startedAt: startedAt ?? now, open: [...open, index] };
+    if (next.open.length === 1) {
+      setRound(next);
+      setStatus('Busca la pareja de esta carta.');
+      audio.playEffects();
+      return;
+    }
+
+    next.attempts += 1;
+
+    if (deck[open[0]] !== deck[index]) {
+      next.streak = 0;
+      setRound(next);
+      setStatus('Estas cartas son distintas.');
+      audio.playEffects('miss');
+      pending.current = setTimeout(() => {
+        pending.current = null;
+        setRound((current) => ({ ...current, open: [] }));
+        setStatus('Prueba con otras dos cartas.');
+      }, 950);
+      return;
+    }
+
+    next.matched = [...matched, ...next.open];
+    next.open = [];
+    next.streak += 1;
+
+    if (next.matched.length === deck.length) {
+      next.finishedAt = now;
+      next.isRecord = !scores.length || next.attempts < scores[0].score;
+      const updatedScores = [...scores, { playerName: 'Jugador', score: next.attempts }]
+        .sort((first, second) => first.score - second.score);
+      setScores(updatedScores);
+      saveScores(updatedScores);
+      setStatus('¡Encontraste todos los pares!');
+      audio.playEffects('win');
+      pending.current = setTimeout(() => {
+        pending.current = null;
+        if (scoresDialog.current?.open) scoresDialog.current.close();
+        victoryDialog.current?.showModal();
+      }, 620);
     } else {
-      setTimeout(() => {
-        setFlippedCards([]);
-      }, 1000);
+      setStatus(next.streak > 1 ? `¡${next.streak} pares seguidos!` : '¡Par encontrado!');
+      audio.playEffects('match');
     }
-  };
 
-  const resetGame = () => {
-    initializeCards();
-    setFlippedCards([]);
-    setMatchedCards([]);
-    setAttempts(0);
-    setGameWon(false);
-  };
+    setRound(next);
+  }
 
-  const saveScore = (playerName: string, score: number) => {
-    const currentScores = JSON.parse(localStorage.getItem('memory-game-scores') || '[]');
-    currentScores.push({ playerName, score });
-    currentScores.sort((a: { score: number }, b: { score: number }) => a.score - b.score);
-    localStorage.setItem('memory-game-scores', JSON.stringify(currentScores));
-  };
+  function moveFocus(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (!grid.current) return;
+    const columns = Number(getComputedStyle(grid.current).getPropertyValue('--columns'));
+    const offsets: Record<string, number> = {
+      ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns,
+    };
+    const offset = offsets[event.key];
+    if (offset === undefined) return;
+    event.preventDefault();
+    if ((offset === -1 && index % columns === 0) || (offset === 1 && index % columns === columns - 1)) return;
+    (grid.current.children[index + offset] as HTMLButtonElement | undefined)?.focus();
+  }
+
+  const pairs = matched.length / 2;
+  const time = formatTime(won && startedAt !== null ? finishedAt - startedAt : elapsed);
 
   return (
-    <div className="flex flex-col items-center justify-between min-h-screen bg-gray-900 text-white p-4">
-      <header className="w-full flex justify-between items-center mb-4">
-        <h1 className="text-3xl font-bold text-blue-400">Memoria de Héroes</h1>
-        <div>
-          <button
-            onClick={() => setShowScores(!showScores)}
-            className="mr-2 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
-          >
-            {showScores ? 'Ocultar Récords' : 'Ver Récords'}
+    <main className="game">
+      <audio ref={audio.music} src="/audio/paseo-nocturno.mp3" preload="none" loop />
+
+      <header className="game-header">
+        <div className="brand">
+          <span className="brand-mark"><GameIcon name="mark" /></span>
+          <span>Mira el juego</span>
+        </div>
+        <div className="game-controls" role="group" aria-label="Controles del juego">
+          <button type="button" className="control music-control" aria-label="Música" aria-pressed={audio.musicOn}
+            title={audio.musicOn ? 'Silenciar música' : 'Activar música'} onClick={audio.toggleMusic}>
+            <GameIcon name="music" /><span>Música</span>
           </button>
-          <button
-            onClick={resetGame}
-            className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
-          >
-            Reiniciar
+          <button type="button" className="control" aria-label="Efectos" aria-pressed={audio.effectsOn}
+            title={audio.effectsOn ? 'Silenciar efectos' : 'Activar efectos'} onClick={audio.toggleEffects}>
+            <GameIcon name={audio.effectsOn ? 'sound' : 'muted'} /><span>Efectos</span>
+          </button>
+          <button type="button" className="control records-control" aria-label="Récords" aria-haspopup="dialog"
+            title="Ver récords" onClick={() => scoresDialog.current?.showModal()}>
+            <GameIcon name="trophy" /><span>Récords</span>
           </button>
         </div>
       </header>
 
-      <main className="flex-grow w-full flex justify-center items-center">
-        {showScores ? (
-          <ScoresTable />
-        ) : (
-          <div
-            className={`grid gap-2 w-full max-w-4xl`}
-            style={{
-              gridTemplateColumns: `repeat(${gridDimensions.cols}, 1fr)`,
-              gridTemplateRows: `repeat(${gridDimensions.rows}, 1fr)`,
-              aspectRatio: `${gridDimensions.cols} / ${gridDimensions.rows}`
-            }}
-          >
-            {cards.map((card, index) => (
-              <Card
-                key={index}
-                card={card}
-                index={index}
-                isFlipped={flippedCards.includes(index) || matchedCards.includes(index)}
-                onClick={() => handleFlip(index)}
-              />
-            ))}
+      <div className="game-layout">
+        <section className="round-panel" aria-labelledby="game-title">
+          <div className="round-intro">
+            <h1 id="game-title">Memoria <span>de Héroes</span></h1>
+            <p>Descubre los pares a tu ritmo.</p>
           </div>
-        )}
-      </main>
 
-      <footer className="w-full text-center mt-4">
-        <p className="text-xl">Intentos: <span className="font-bold text-yellow-400">{attempts}</span></p>
-      </footer>
+          <div className="round-hud">
+            <div className="pairs-stat">
+              <div className="stat-label"><GameIcon name="cards" /> Pares</div>
+              <strong>{pairs}<span>/{pairCount}</span></strong>
+            </div>
+            <progress aria-label="Pares encontrados" max={pairCount} value={pairs} />
+            <dl className="stats">
+              <div><dt><GameIcon name="attempts" /> Intentos</dt><dd>{attempts}</dd></div>
+              <div><dt><GameIcon name="clock" /> Tiempo</dt><dd>{time}</dd></div>
+              <div className={streak > 1 ? 'active-streak' : ''}><dt><GameIcon name="streak" /> Racha</dt><dd>{streak}</dd></div>
+            </dl>
+          </div>
+          <div className="round-actions">
+            <p className="round-status" role="status">{status}</p>
+            <button ref={resetButton} type="button" className="reset-button" onClick={resetGame} aria-disabled={shuffling}>
+              <GameIcon name="shuffle" /><span>{won ? 'Nueva partida' : 'Reiniciar'}</span>
+            </button>
+          </div>
+        </section>
 
-      {gameWon && <Confetti />}
-    </div>
+        <section className="board-stage" aria-label="Tablero de juego">
+          <div className="board-frame">
+            <div className="board-caption">
+              <span><GameIcon name="grid" /> Tablero</span>
+              <span>{pairCount * 2} cartas</span>
+            </div>
+            <div key={id} ref={grid} className="memory-grid" data-shuffling={shuffling} aria-busy={!deck.length || shuffling}>
+              {deck.map((card, index) => (
+                <Card
+                  key={index}
+                  image={card.image}
+                  name={card.name}
+                  index={index}
+                  state={matched.includes(index) ? 'matched' : open.includes(index) ? checking ? 'mismatch' : 'open' : 'hidden'}
+                  locked={shuffling || checking || won}
+                  onClick={() => flipCard(index)}
+                  onKeyDown={(event) => moveFocus(event, index)}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <dialog ref={scoresDialog} className="game-dialog" aria-labelledby="scores-title">
+        <form method="dialog">
+          <button className="dialog-close" aria-label="Cerrar récords"><GameIcon name="close" /></button>
+        </form>
+        <div className="dialog-emblem"><GameIcon name="trophy" /></div>
+        <h2 id="scores-title">Récords</h2>
+        <ScoresTable scores={scores} />
+      </dialog>
+
+      <dialog ref={victoryDialog} className="game-dialog victory-dialog" aria-labelledby="victory-title">
+        <form method="dialog">
+          <button className="dialog-close" aria-label="Cerrar resultado"><GameIcon name="close" /></button>
+        </form>
+        <div className="dialog-emblem"><GameIcon name="mark" /></div>
+        <h2 id="victory-title">{isRecord ? '¡Nuevo récord!' : '¡Victoria!'}</h2>
+        <p className="dialog-copy">Encontraste los {pairCount} pares.</p>
+        <dl className="result-stats">
+          <div><dt>Intentos</dt><dd>{attempts}</dd></div>
+          <div><dt>Tiempo</dt><dd>{time}</dd></div>
+        </dl>
+        <button type="button" className="reset-button" onClick={resetGame}>
+          <GameIcon name="shuffle" /> Jugar otra vez
+        </button>
+      </dialog>
+    </main>
   );
-};
-
-export default GameBoard;
+}
