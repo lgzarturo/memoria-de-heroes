@@ -61,7 +61,7 @@ El juego presenta un diseño con tema oscuro para una experiencia visual agradab
 3. **Puntuación:** El juego cuenta el número de intentos realizados por el jugador.
 4. **Victoria:** El juego termina cuando todas las cartas han sido emparejadas.
 5. **Récords:** Los intentos de cada partida completada se guardan localmente y se muestran en la tabla de récords.
-6. **Reinicio:** Las 36 cartas se barajan boca abajo antes de que puedas volver a jugar.
+6. **Reinicio:** Las 42 cartas se barajan boca abajo antes de que puedas volver a jugar.
 
 ## Instalación y Ejecución
 

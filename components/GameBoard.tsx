@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { shuffleArray } from '@/utils/shuffle';
 import { readScores, saveScores, type Score } from '@/utils/gameScores';
 import { useGameAudio } from '@/utils/useGameAudio';
@@ -12,6 +12,7 @@ const heroes = [
   'Naruto', 'Luffy', 'Venom', 'Tripulante turquesa con sombrero', 'Hello Kitty', 'Kakashi',
   'Batman', 'Zoro', 'Tripulante rojo en silencio', 'Tripulante blanco con aureola', 'Doflamingo', 'Rock Lee',
   'Spider-Man', 'Iron Man', 'Superman', 'Flash', 'Unicornio levantando pesas', 'Jake el perro',
+  'Doctor Doom', 'Satoru Gojo', 'Linterna Verde',
 ].map((name, index) => ({
   name,
   image: `/images/memory-game-${String(index + 1).padStart(2, '0')}.jpg`,
@@ -89,6 +90,7 @@ export default function GameBoard() {
       resetButton.current?.focus();
     }
     audio.cancelEffects();
+    audio.playEffects('shuffle');
     setElapsed(0);
 
     const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -263,7 +265,17 @@ export default function GameBoard() {
         <form method="dialog">
           <button className="dialog-close" aria-label="Cerrar resultado"><GameIcon name="close" /></button>
         </form>
-        <div className="dialog-emblem"><GameIcon name="mark" /></div>
+        <div className="confetti" aria-hidden="true">
+          {Array.from({ length: 32 }, (_, i) => (
+            <i key={i} style={{
+              left: `${(i * 37) % 100}%`,
+              backgroundColor: ['#c5afff', '#9ce5c9', '#f4c788', '#efa6c8'][i % 4],
+              animationDelay: `${(i % 7) * 90}ms`,
+              '--drift': `${(i % 5 - 2) * 12}px`,
+            } as CSSProperties} />
+          ))}
+        </div>
+        <div className="dialog-emblem"><GameIcon name="trophy" /></div>
         <h2 id="victory-title">{isRecord ? '¡Nuevo récord!' : '¡Victoria!'}</h2>
         <p className="dialog-copy">Encontraste los {pairCount} pares.</p>
         <dl className="result-stats">

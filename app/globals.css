@@ -255,12 +255,12 @@ button:focus-visible {
 }
 
 .board-stage {
-  --columns: 4;
-  --rows: 9;
+  --columns: 6;
+  --rows: 7;
   --gap: clamp(4px, 0.8vw, 9px);
   --frame: clamp(6px, 1.45vw, 16px);
   --caption-height: 25px;
-  --shape: 1.37;
+  --shape: 1;
   min-width: 0;
   min-height: 0;
   display: grid;
@@ -513,8 +513,31 @@ button:focus-visible {
   .control span { display: inline; font-size: 0.78rem; font-weight: 600; }
 }
 
-@media (max-height: 735px), (min-width: 610px) {
-  .board-stage { --columns: 6; --rows: 6; --shape: 1; }
+.confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.confetti i {
+  position: absolute;
+  top: -12px;
+  width: 5px;
+  height: 10px;
+  border-radius: 2px;
+}
+.victory-dialog[open] .confetti i {
+  animation: confetti-fall 1.8s ease-in both;
+}
+@keyframes confetti-fall {
+  from { transform: translateY(0) rotate(25deg); }
+  to { transform: translate(var(--drift), 320px) rotate(290deg); opacity: 0; }
+}
+.victory-dialog .dialog-emblem {
+  color: #ffdc99;
+  border-color: #caab7c;
+  background: radial-gradient(circle at top, #69495e, #39284e);
 }
 
 @media (min-width: 820px) and (min-height: 535px) {
@@ -550,7 +573,7 @@ button:focus-visible {
   .round-status { min-height: 1.25em; }
   .reset-button { padding-inline: 15px; font-size: 0.85rem; }
 
-  .board-stage { align-self: stretch; --caption-height: 30px; }
+  .board-stage { align-self: stretch; --columns: 7; --rows: 6; --caption-height: 30px; }
   .board-caption { font-size: 0.8rem; }
   .board-caption svg { width: 16px; height: 16px; }
 }
@@ -569,12 +592,12 @@ button:focus-visible {
   .stats > div:first-child { justify-content: center; }
   .stats dt { font-size: 0.61rem; }
   .round-actions { flex-wrap: wrap; }
-  .board-stage { --columns: 9; --rows: 4; --caption-height: 18px; }
+  .board-stage { --columns: 7; --rows: 6; --caption-height: 18px; }
 }
 
 @media (orientation: landscape) and (max-width: 519px) and (max-height: 534px) {
   .game-layout { grid-template-columns: minmax(109px, 0.48fr) minmax(0, 1fr); }
-  .board-stage { --columns: 6; --rows: 6; }
+  .board-stage { --columns: 6; --rows: 7; }
 }
 
 @media (orientation: landscape) and (max-height: 280px) {

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 
-type Cue = 'flip' | 'match' | 'miss' | 'win';
+type Cue = 'flip' | 'match' | 'miss' | 'win' | 'shuffle';
 type Tone = [frequency: number, offset: number, length: number, volume: number];
 const cues: Record<Cue, Tone[]> = {
+  shuffle: Array.from({ length: 10 }, (_, i) => [230 + (i % 3) * 90, i * 0.045, 0.034, 0.055]),
   flip: [[415, 0, 0.08, 0.09], [622, 0.035, 0.07, 0.04]],
   match: [[523, 0.16, 0.28, 0.10], [659, 0.23, 0.31, 0.09], [784, 0.30, 0.36, 0.08]],
   miss: [[311, 0.17, 0.18, 0.08], [233, 0.27, 0.25, 0.07]],
   win: [[392, 0.16, 0.42, 0.10], [523, 0.26, 0.43, 0.10], [659, 0.36, 0.48, 0.09],
-    [784, 0.47, 0.55, 0.09], [1047, 0.61, 0.78, 0.08], [523, 0.61, 0.85, 0.07]],
+    [784, 0.47, 0.55, 0.09], [1047, 0.61, 0.78, 0.08], [659, 0.61, 0.82, 0.06], [523, 0.61, 0.85, 0.07]],
 };
 
 export function useGameAudio() {
@@ -95,12 +96,12 @@ export function useGameAudio() {
       if (context.state !== 'running') void context.resume().catch(() => {});
 
       const start = context.currentTime;
-      const tones = outcome ? [...cues.flip, ...cues[outcome]] : cues.flip;
+      const tones = outcome === 'shuffle' ? cues.shuffle : outcome ? [...cues.flip, ...cues[outcome]] : cues.flip;
       for (const [frequency, offset, length, volume] of tones) {
         const note = context.createOscillator();
         const envelope = context.createGain();
         const at = start + offset;
-        note.type = 'sine';
+        note.type = outcome === 'shuffle' ? 'triangle' : 'sine';
         note.frequency.value = frequency;
         envelope.gain.setValueAtTime(0.001, at);
         envelope.gain.exponentialRampToValueAtTime(volume, at + 0.018);
