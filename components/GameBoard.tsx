@@ -46,6 +46,12 @@ function formatTime(milliseconds: number) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+function trackGame(event: "memory_game_start" | "memory_game_complete", metrics = {}) {
+  if (process.env.NODE_ENV !== "production" || !process.env.NEXT_PUBLIC_GTM_ID) return;
+  const analytics = window as Window & { dataLayer?: unknown[] };
+  (analytics.dataLayer ??= []).push({ event, ...metrics });
+}
+
 export default function GameBoard() {
   const [round, setRound] = useState(() => newRound(0, []));
   const [scores, setScores] = useState<Score[]>([]);
@@ -112,6 +118,7 @@ export default function GameBoard() {
     if (audio.musicOn) audio.startMusic();
     const now = Date.now();
     const next = { ...round, startedAt: startedAt ?? now, open: [...open, index] };
+    if (startedAt === null) trackGame("memory_game_start");
     if (next.open.length === 1) {
       setRound(next);
       setStatus('Busca la pareja de esta carta.');
@@ -140,6 +147,10 @@ export default function GameBoard() {
 
     if (next.matched.length === deck.length) {
       next.finishedAt = now;
+      trackGame("memory_game_complete", {
+        attempts: next.attempts,
+        play_time_sec: Math.floor((now - next.startedAt) / 1000),
+      });
       next.isRecord = !scores.length || next.attempts < scores[0].score;
       const updatedScores = [...scores, { playerName: 'Jugador', score: next.attempts }]
         .sort((first, second) => first.score - second.score);
